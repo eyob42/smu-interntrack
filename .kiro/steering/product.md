@@ -1,0 +1,46 @@
+# Product Context — SMU InternTrack
+
+SMU InternTrack manages the full internship lifecycle for four roles: **student**, **company**, **supervisor**, and **coordinator**.
+
+## Internship tracks
+
+The internship track (section) is always read from the database, never inferred on the client:
+
+- **regular**: 8 hours/day. Hour targets per report are 40/40/80 per biweekly period (80/160/240/320 cumulative across reports 1–4).
+- **extension**: 4 hours/day. Hour targets per report are 20/20/40 per biweekly period (40/80/120/160 cumulative across reports 1–4).
+
+## Departments
+
+Students and supervisors belong to one of exactly these departments, stored as a MySQL ENUM:
+
+`('Accounting', 'Marketing Management', 'Management', 'Informatics', 'THM', 'Economics')`
+
+## Biweekly reports
+
+Each report stores 7 hour-category columns (the OF/CIU/004 activity categories). The sum of these 7 columns must equal `h1 + h2` (the two weekly hour totals). Reports also carry 3 narrative fields:
+
+- `reflection`
+- `meetings_and_readings`
+- `course_feedback`
+
+plus `misc_description`, `due_date`, and a report number. `(internship_id, report_number)` is UNIQUE — each internship has exactly reports 1–4.
+
+Report status ENUM: `('not_submitted', 'pending', 'approved', 'rejected')`.
+
+**Overdue is never stored in the status ENUM.** It is always computed at read time as `CURDATE() > DATE_ADD(due_date, INTERVAL 5 DAY)`.
+
+## Company approval
+
+Companies register with `status = 'pending'` (ENUM `'pending' | 'approved' | 'rejected'`) and must be approved by a coordinator before acting as companies.
+
+## Supervisor evaluations
+
+Evaluations cover exactly 23 appraisal areas, each `TINYINT NULL` constrained to values 1–5, plus narrative fields `areas_of_strength` and `areas_to_improve`, and a `period_from` / `period_to` range.
+
+## Completion
+
+An internship is complete when its 4 biweekly reports are all approved **and** the supervisor evaluation has been submitted.
+
+## Never implemented
+
+There is **no `final_grade` column anywhere** in the schema or API. Do not add one.
