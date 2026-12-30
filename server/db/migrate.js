@@ -253,6 +253,9 @@ const ALIGNMENT_ALTERS = [
   'ALTER TABLE supervisors MODIFY department ' + DEPARTMENT_ENUM + ' NULL',
   'ALTER TABLE supervisors ADD COLUMN company_id INT UNSIGNED NULL AFTER department',
   'ALTER TABLE supervisors ADD COLUMN position VARCHAR(150) NULL AFTER workplace',
+  // NOTE: fk_supervisors_company is already declared in the CREATE TABLE above.
+  // This ALTER is kept for databases created before that change, and tolerated
+  // by ER_FK_DUP_NAME / ER_DUP_KEYNAME when already present.
   'ALTER TABLE supervisors ADD CONSTRAINT fk_supervisors_company FOREIGN KEY (company_id) REFERENCES companies(company_id) ON DELETE SET NULL',
   // companies: profile description
   'ALTER TABLE companies ADD COLUMN description TEXT NULL AFTER company_name',
@@ -306,10 +309,11 @@ const AREA_CHECKS = APPRAISAL_AREAS.map(
 );
 
 const TOLERATED_CODES = new Set([
-  'ER_DUP_FIELDNAME', // column already exists
-  'ER_DUP_KEYNAME', // constraint/index already exists
+  'ER_DUP_FIELDNAME',       // column already exists
+  'ER_DUP_KEYNAME',         // constraint/index name already exists
+  'ER_FK_DUP_NAME',         // FK constraint name already exists (errno 1826)
   'ER_CANT_DROP_FIELD_OR_KEY', // legacy column/constraint already gone
-  'ER_BAD_FIELD_ERROR', // rename source column already migrated
+  'ER_BAD_FIELD_ERROR',     // rename source column already migrated
 ]);
 
 async function runMigrations() {
