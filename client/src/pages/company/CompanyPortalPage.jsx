@@ -24,15 +24,17 @@ const DEPARTMENT_ITEMS = [
   { value: 'Economics', label: 'Economics' },
 ]
 
-// Field names follow the backend contracts exactly:
-// - GET/PUT /api/company/profile rows are snake_case (company_name, ...);
-//   the PUT body uses camelCase keys (companyName, description, address,
-//   contactPerson, contactPhone) and never includes status (BR-11).
+// Contracts (all verified against the server controllers):
+// - GET/PUT /api/company/profile: snake_case row, camelCase PUT body, never status.
+// - GET /api/company/postings -> { postings: [{id, title, positions, deadline,
+//   isOpen, department, location, description}] } (company-owned, newest first).
+// - GET /api/company/supervisors -> { supervisors: [{id, fullName, email,
+//   position}] } (never password_hash).
 // - POST /api/company/supervisors body: fullName, email, password, position.
 // - POST /api/postings body: title, description, location, department,
 //   positions, deadline.
 // - PATCH /api/applications/:applicationId/decision body: decision,
-//   supervisorId, startDate, endDate (camelCase per applicationsController).
+//   supervisorId, startDate, endDate.
 export default function CompanyPortalPage() {
   const [profile, setProfile] = useState(null)
   const [profileError, setProfileError] = useState('')
@@ -47,6 +49,7 @@ export default function CompanyPortalPage() {
     contactPhone: '',
   })
 
+  const [supervisors, setSupervisors] = useState([])
   const [supervisorForm, setSupervisorForm] = useState({
     fullName: '',
     email: '',
@@ -57,7 +60,6 @@ export default function CompanyPortalPage() {
   const [supervisorNote, setSupervisorNote] = useState('')
   const [supervisorError, setSupervisorError] = useState('')
   const [supervisorBusy, setSupervisorBusy] = useState(false)
-  const [addedSupervisors, setAddedSupervisors] = useState([])
 
   const [postingForm, setPostingForm] = useState({
     title: '',
@@ -70,7 +72,7 @@ export default function CompanyPortalPage() {
   const [postingNote, setPostingNote] = useState('')
   const [postingError, setPostingError] = useState('')
   const [postingBusy, setPostingBusy] = useState(false)
-  const [createdPostings, setCreatedPostings] = useState([])
+  const [postings, setPostings] = useState([])
 
   const [lookupId, setLookupId] = useState('')
   const [applications, setApplications] = useState(null)
@@ -94,9 +96,29 @@ export default function CompanyPortalPage() {
     }
   }, [])
 
+  const loadPostings = useCallback(async () => {
+    try {
+      const data = await api('/company/postings')
+      setPostings(data.postings || [])
+    } catch {
+      setPostings([])
+    }
+  }, [])
+
+  const loadSupervisors = useCallback(async () => {
+    try {
+      const data = await api('/company/supervisors')
+      setSupervisors(data.supervisors || [])
+    } catch {
+      setSupervisors([])
+    }
+  }, [])
+
   useEffect(() => {
     loadProfile()
-  }, [loadProfile])
+    loadPostings()
+    loadSupervisors()
+  }, [loadProfile, loadPostings, loadSupervisors])
 
   const saveProfile = async (event) => {
     event.preventDefault()
@@ -152,15 +174,8 @@ export default function CompanyPortalPage() {
         },
       })
       setSupervisorNote(data?.message || 'Supervisor created.')
-      setAddedSupervisors((prev) => [
-        ...prev,
-        {
-          id: data?.user?.id ?? null,
-          fullName: supervisorForm.fullName.trim(),
-          position: supervisorForm.position.trim(),
-        },
-      ])
       setSupervisorForm({ fullName: '', email: '', password: '', position: '', department: '' })
+      await loadSupervisors()
     } catch (err) {
       setSupervisorError(err.message)
     } finally {
@@ -199,10 +214,10 @@ export default function CompanyPortalPage() {
         },
       })
       setPostingNote(data?.message || 'Posting created.')
-      setCreatedPostings((prev) => [...prev, data.posting])
       setPostingForm({ title: '', description: '', location: '', department: '', positions: '1', deadline: '' })
+      await loadPostings()
     } catch (err) {
-      setPostingError(err.status === 403 ? err.message : err.message)
+      setPostingError(err.message)
     } finally {
       setPostingBusy(false)
     }
@@ -210,13 +225,9 @@ export default function CompanyPortalPage() {
 
   const closePosting = async (postingId) => {
     try {
-      const data = await api(`/postings/${postingId}/close`, { method: 'PATCH' })
-      setCreatedPostings((prev) =>
-        prev.map((posting) =>
-          posting.id === postingId ? { ...posting, isOpen: data.posting?.isOpen ?? false } : posting
-        )
-      )
-      setPostingNote(`Posting ${postingId} closed.`)
+      await api(`/postings/${postingId}/close`, { method: 'PATCH' })
+      setPostingNote(`Posting #${postingId} closed.`)
+      await loadPostings()
     } catch (err) {
       setPostingError(err.message)
     }
@@ -241,7 +252,7 @@ export default function CompanyPortalPage() {
           ...prev,
           [applicationId]: {
             ...prev[applicationId],
-            error: 'Supervisor ID, start date and end date are required to accept.',
+            error: 'Select a supervisor and provide both dates to accept.',
             note: '',
           },
         }))
@@ -413,10 +424,10 @@ export default function CompanyPortalPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <UsersRound className="size-4" aria-hidden="true" />
-            Add a supervisor
+            Supervisors
           </CardTitle>
           <CardDescription>
-            Supervisors you create here can be assigned to applicants your company accepts.
+            Add supervisors here, then assign one to each applicant you accept.
           </CardDescription>
         </CardHeader>
         <form onSubmit={addSupervisor} noValidate>
@@ -479,12 +490,11 @@ export default function CompanyPortalPage() {
                 </select>
               </div>
             </div>
-            {addedSupervisors.length > 0 && (
+            {supervisors.length > 0 && (
               <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
-                {addedSupervisors.map((supervisor) => (
-                  <li key={`${supervisor.id}-${supervisor.fullName}`} className="numerals-tabular">
-                    {supervisor.fullName} — {supervisor.position}
-                    {supervisor.id ? ` (user #${supervisor.id})` : ''}
+                {supervisors.map((supervisor) => (
+                  <li key={supervisor.id} className="numerals-tabular">
+                    #{supervisor.id} · {supervisor.fullName} — {supervisor.position || 'supervisor'}
                   </li>
                 ))}
               </ul>
@@ -506,7 +516,7 @@ export default function CompanyPortalPage() {
             Postings manager
           </CardTitle>
           <CardDescription>
-            Create internship postings, close them when filled, and review applicants.
+            Your postings persist here; create new ones, close filled ones, and review applicants.
           </CardDescription>
         </CardHeader>
         <form onSubmit={createPosting} noValidate>
@@ -593,7 +603,7 @@ export default function CompanyPortalPage() {
 
             <div className="mt-2 flex flex-col gap-2 border-t border-hairline pt-3">
               <div className="flex flex-col gap-1.5 sm:max-w-xs">
-                <Label htmlFor="posting-lookup">Inspect a posting by ID</Label>
+                <Label htmlFor="posting-lookup">Inspect any posting by ID</Label>
                 <div className="flex gap-2">
                   <Input
                     id="posting-lookup"
@@ -614,9 +624,9 @@ export default function CompanyPortalPage() {
                 </div>
               </div>
 
-              {createdPostings.length > 0 && (
+              {postings.length > 0 && (
                 <ul className="flex flex-col gap-2">
-                  {createdPostings.map((posting) => (
+                  {postings.map((posting) => (
                     <li
                       key={posting.id}
                       className="flex flex-col gap-2 rounded-lg border border-hairline p-3 sm:flex-row sm:items-center sm:justify-between"
@@ -624,6 +634,9 @@ export default function CompanyPortalPage() {
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium">
                           #{posting.id} · {posting.title}
+                          {!posting.isOpen && (
+                            <span className="ml-2 text-xs text-muted-foreground">(closed)</span>
+                          )}
                         </p>
                         <p className="numerals-tabular text-xs text-muted-foreground">
                           {posting.positions} position(s) · deadline {posting.deadline}
@@ -633,7 +646,7 @@ export default function CompanyPortalPage() {
                         <Button size="sm" variant="outline" onClick={() => loadApplications(posting.id)}>
                           Applicants
                         </Button>
-                        {posting.isOpen !== false && (
+                        {posting.isOpen && (
                           <Button size="sm" variant="destructive" onClick={() => closePosting(posting.id)}>
                             <CircleX className="size-3.5" aria-hidden="true" />
                             Close posting
@@ -682,15 +695,32 @@ export default function CompanyPortalPage() {
                           <div className="grid gap-2 sm:grid-cols-4">
                             <div className="flex flex-col gap-1">
                               <Label className="text-xs" htmlFor={`sup-id-${application.application_id}`}>
-                                Supervisor ID
+                                Supervisor
                               </Label>
-                              <Input
-                                id={`sup-id-${application.application_id}`}
-                                inputMode="numeric"
-                                className="numerals-tabular"
-                                value={state.supervisorId ?? ''}
-                                onChange={setDecisionField(application.application_id, 'supervisorId')}
-                              />
+                              {supervisors.length > 0 ? (
+                                <select
+                                  id={`sup-id-${application.application_id}`}
+                                  className="h-8 w-full rounded-lg border border-input bg-transparent px-2 py-1 text-sm"
+                                  value={state.supervisorId ?? ''}
+                                  onChange={setDecisionField(application.application_id, 'supervisorId')}
+                                >
+                                  <option value="">Select supervisor</option>
+                                  {supervisors.map((supervisor) => (
+                                    <option key={supervisor.id} value={String(supervisor.id)}>
+                                      #{supervisor.id} · {supervisor.fullName}
+                                    </option>
+                                  ))}
+                                </select>
+                              ) : (
+                                <Input
+                                  id={`sup-id-${application.application_id}`}
+                                  inputMode="numeric"
+                                  className="numerals-tabular"
+                                  value={state.supervisorId ?? ''}
+                                  onChange={setDecisionField(application.application_id, 'supervisorId')}
+                                  placeholder="Add a supervisor first"
+                                />
+                              )}
                             </div>
                             <div className="flex flex-col gap-1">
                               <Label className="text-xs" htmlFor={`start-${application.application_id}`}>

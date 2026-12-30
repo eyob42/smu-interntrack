@@ -138,6 +138,7 @@ const STATEMENTS = [
     report_number TINYINT UNSIGNED NOT NULL,
     week1_activities TEXT NULL,
     week2_activities TEXT NULL,
+    daily_hours_json JSON NULL COMMENT 'submitted hours_per_day[10] snapshot',
     h1 SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'hours logged in week 1',
     h2 SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'hours logged in week 2',
     observing_hrs SMALLINT UNSIGNED NOT NULL DEFAULT 0,
@@ -267,6 +268,7 @@ const ALIGNMENT_ALTERS = [
   // biweekly_reports: week activity narratives + supervisor review feedback
   'ALTER TABLE biweekly_reports ADD COLUMN week1_activities TEXT NULL AFTER report_number',
   'ALTER TABLE biweekly_reports ADD COLUMN week2_activities TEXT NULL AFTER week1_activities',
+  'ALTER TABLE biweekly_reports ADD COLUMN daily_hours_json JSON NULL AFTER week2_activities',
   'ALTER TABLE biweekly_reports ADD COLUMN supervisor_feedback TEXT NULL AFTER course_feedback',
 
   // evaluations: rename legacy area columns to the SDD Table 3.10 names

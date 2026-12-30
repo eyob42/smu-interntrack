@@ -1,14 +1,19 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import AppShell from './components/AppShell'
 import { useAuth, roleHomeRoute } from './context/AuthContext'
-import CompanyPortalPage from './pages/company/CompanyPortalPage'
-import CoordinatorHomePage from './pages/CoordinatorHomePage'
-import StudentDashboard from './pages/student/StudentDashboard'
-import BiWeeklyReportForm from './pages/student/BiWeeklyReportForm'
-import FindInternshipsPage from './pages/student/FindInternshipsPage'
-import SupervisorHomePage from './pages/SupervisorHomePage'
-import LoginPage from './pages/auth/LoginPage'
-import RegisterPage from './pages/auth/RegisterPage'
+
+// Portal pages are code-split so Vite emits per-route chunks instead of one
+// oversized bundle (lucide icons pulled the single chunk well past 500 kB).
+const LoginPage = lazy(() => import('./pages/auth/LoginPage'))
+const RegisterPage = lazy(() => import('./pages/auth/RegisterPage'))
+const StudentDashboard = lazy(() => import('./pages/student/StudentDashboard'))
+const FindInternshipsPage = lazy(() => import('./pages/student/FindInternshipsPage'))
+const BiWeeklyReportForm = lazy(() => import('./pages/student/BiWeeklyReportForm'))
+const CompanyPortalPage = lazy(() => import('./pages/company/CompanyPortalPage'))
+const SupervisorDashboard = lazy(() => import('./pages/supervisor/SupervisorDashboard'))
+const AppraisalFormPage = lazy(() => import('./pages/supervisor/AppraisalFormPage'))
+const CoordinatorDashboard = lazy(() => import('./pages/coordinator/CoordinatorDashboard'))
 
 function FullScreenMessage({ children }) {
   return (
@@ -36,82 +41,92 @@ function RoleRoute({ role, children }) {
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/" element={<RootRedirect />} />
-      <Route
-        path="/login"
-        element={
-          <PublicOnlyRoute>
-            <LoginPage />
-          </PublicOnlyRoute>
-        }
-      />
-      <Route
-        path="/register"
-        element={
-          <PublicOnlyRoute>
-            <RegisterPage />
-          </PublicOnlyRoute>
-        }
-      />
-      <Route
-        path="/student"
-        element={
-          <RoleRoute role="student">
-            <StudentDashboard />
-          </RoleRoute>
-        }
-      />
-      <Route
-        path="/student/internships"
-        element={
-          <RoleRoute role="student">
-            <FindInternshipsPage />
-          </RoleRoute>
-        }
-      />
-      <Route
-        path="/student/reports/new"
-        element={
-          <RoleRoute role="student">
-            <BiWeeklyReportForm />
-          </RoleRoute>
-        }
-      />
-      <Route
-        path="/student/reports/:reportId/edit"
-        element={
-          <RoleRoute role="student">
-            <BiWeeklyReportForm />
-          </RoleRoute>
-        }
-      />
-      <Route
-        path="/company"
-        element={
-          <RoleRoute role="company">
-            <CompanyPortalPage />
-          </RoleRoute>
-        }
-      />
-      <Route
-        path="/supervisor"
-        element={
-          <RoleRoute role="supervisor">
-            <SupervisorHomePage />
-          </RoleRoute>
-        }
-      />
-      <Route
-        path="/coordinator"
-        element={
-          <RoleRoute role="coordinator">
-            <CoordinatorHomePage />
-          </RoleRoute>
-        }
-      />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <Suspense fallback={<FullScreenMessage>Loading page…</FullScreenMessage>}>
+      <Routes>
+        <Route path="/" element={<RootRedirect />} />
+        <Route
+          path="/login"
+          element={
+            <PublicOnlyRoute>
+              <LoginPage />
+            </PublicOnlyRoute>
+          }
+        />
+        <Route
+          path="/register"
+          element={
+            <PublicOnlyRoute>
+              <RegisterPage />
+            </PublicOnlyRoute>
+          }
+        />
+        <Route
+          path="/student"
+          element={
+            <RoleRoute role="student">
+              <StudentDashboard />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/student/internships"
+          element={
+            <RoleRoute role="student">
+              <FindInternshipsPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/student/reports/new"
+          element={
+            <RoleRoute role="student">
+              <BiWeeklyReportForm />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/student/reports/:reportId/edit"
+          element={
+            <RoleRoute role="student">
+              <BiWeeklyReportForm />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/company"
+          element={
+            <RoleRoute role="company">
+              <CompanyPortalPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/supervisor"
+          element={
+            <RoleRoute role="supervisor">
+              <SupervisorDashboard />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/supervisor/evaluations/:internshipId"
+          element={
+            <RoleRoute role="supervisor">
+              <AppraisalFormPage />
+            </RoleRoute>
+          }
+        />
+        <Route
+          path="/coordinator"
+          element={
+            <RoleRoute role="coordinator">
+              <CoordinatorDashboard />
+            </RoleRoute>
+          }
+        />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
   )
 }
 

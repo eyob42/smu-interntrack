@@ -1,11 +1,16 @@
 import { validationResult } from 'express-validator';
 import pool from '../db/pool.js';
 import { TRACK_RULES } from '../config/trackRules.js';
-import { calculateReportHours, HOUR_CATEGORIES } from '../services/hourCalculator.js';
+import {
+  calculateReportHours,
+  HOUR_CATEGORIES,
+  serializeDailyHours,
+  deserializeDailyHours,
+} from '../services/hourCalculator.js';
 import { resolveStudent, badRequest, isValidDateString } from '../lib/dbHelpers.js';
 
 const REPORT_COLUMNS = `r.report_id, r.internship_id, r.report_number, r.week1_activities,
-  r.week2_activities, r.h1, r.h2, r.observing_hrs, r.planning_hrs, r.assisting_hrs,
+  r.week2_activities, r.daily_hours_json, r.h1, r.h2, r.observing_hrs, r.planning_hrs, r.assisting_hrs,
   r.heading_hrs, r.admin_hrs, r.meeting_hrs, r.misc_hrs, r.misc_description,
   r.reflection, r.meetings_and_readings, r.course_feedback, r.due_date, r.status,
   r.submitted_at,
@@ -33,6 +38,9 @@ function decorateReport(row, rule) {
     reportNumber: row.report_number,
     week1Activities: row.week1_activities,
     week2Activities: row.week2_activities,
+    // Exact submitted daily breakdown when available; otherwise the derived
+    // even split of the stored week totals.
+    hours_per_day: deserializeDailyHours(row.daily_hours_json, Number(row.h1), Number(row.h2)),
     h1: Number(row.h1),
     h2: Number(row.h2),
     categories: Object.fromEntries(HOUR_CATEGORIES.map((k) => [k, Number(row[k] ?? 0)])),
@@ -223,15 +231,16 @@ export async function submitReport(req, res) {
     const [result] = await pool.query(
       `INSERT INTO biweekly_reports
          (internship_id, report_number, week1_activities, week2_activities,
-          h1, h2, observing_hrs, planning_hrs, assisting_hrs, heading_hrs,
+          daily_hours_json, h1, h2, observing_hrs, planning_hrs, assisting_hrs, heading_hrs,
           admin_hrs, meeting_hrs, misc_hrs, misc_description, reflection,
           meetings_and_readings, course_feedback, due_date, status, submitted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NOW())`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NOW())`,
       [
         internshipId,
         reportNumber,
         body.week1_activities ?? null,
         body.week2_activities ?? null,
+        serializeDailyHours(hoursPerDay),
         calculation.h1,
         calculation.h2,
         ...HOUR_CATEGORIES.map((k) => categories[k]),
@@ -336,7 +345,8 @@ export async function resubmitReport(req, res) {
 
     await pool.query(
       `UPDATE biweekly_reports SET
-         week1_activities = ?, week2_activities = ?, h1 = ?, h2 = ?,
+         week1_activities = ?, week2_activities = ?, daily_hours_json = ?,
+         h1 = ?, h2 = ?,
          observing_hrs = ?, planning_hrs = ?, assisting_hrs = ?, heading_hrs = ?,
          admin_hrs = ?, meeting_hrs = ?, misc_hrs = ?, misc_description = ?,
          reflection = ?, meetings_and_readings = ?, course_feedback = ?,
@@ -345,6 +355,7 @@ export async function resubmitReport(req, res) {
       [
         body.week1_activities ?? report.week1_activities,
         body.week2_activities ?? report.week2_activities,
+        serializeDailyHours(hoursPerDay),
         calculation.h1,
         calculation.h2,
         ...HOUR_CATEGORIES.map((k) => categories[k]),

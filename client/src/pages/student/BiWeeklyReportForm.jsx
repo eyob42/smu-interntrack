@@ -114,7 +114,10 @@ export default function BiWeeklyReportForm() {
         })
         setHoursPerDay(
           existing
-            ? [...distribute(existing.h1, 5), ...distribute(existing.h2, 5)].map(String)
+            ? Array.isArray(existing.hours_per_day) &&
+              existing.hours_per_day.length === 10
+              ? existing.hours_per_day.map(String)
+              : [...distribute(existing.h1, 5), ...distribute(existing.h2, 5)].map(String)
             : Array.from({ length: 10 }, () => String(data.trackRule?.dailyHours ?? 8))
         )
       } catch (err) {

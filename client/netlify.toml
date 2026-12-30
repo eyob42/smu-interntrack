@@ -1,0 +1,18 @@
+# Netlify configuration for the SMU InternTrack client.
+#
+# 1) Proxy /api/* to the Railway-hosted Express server so the HttpOnly
+#    smu_token cookie stays same-origin in production (Set-Cookie from a
+#    different origin would be blocked as third-party).
+# 2) SPA fallback: every other path serves index.html so React Router owns
+#    client-side navigation.
+
+[[redirects]]
+  from = "/api/*"
+  to = "https://REPLACE_WITH_RAILWAY_URL/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

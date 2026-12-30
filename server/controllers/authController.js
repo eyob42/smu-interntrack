@@ -55,7 +55,18 @@ export async function register(req, res) {
     ];
     if (!universityId) errors.push('University ID is required.');
     if (!departments.includes(department)) errors.push('A valid department is required.');
-    studentProfile = { universityId, department };
+    const section = body.section === 'extension' ? 'extension' : 'regular';
+    if (body.section !== undefined && body.section !== null && !['regular', 'extension'].includes(String(body.section))) {
+      errors.push('section must be regular or extension.');
+    }
+    const year =
+      body.yearOfStudy === undefined || body.yearOfStudy === null || body.yearOfStudy === ''
+        ? null
+        : Number(body.yearOfStudy);
+    if (year !== null && (!Number.isInteger(year) || year < 1 || year > 6)) {
+      errors.push('Year of study must be between 1 and 6.');
+    }
+    studentProfile = { universityId, department, section, year };
   } else {
     const companyName = String(body.companyName ?? '').trim();
     if (!companyName) errors.push('Company name is required.');
@@ -64,6 +75,7 @@ export async function register(req, res) {
       contactPerson: body.contactPerson ? String(body.contactPerson).trim() : null,
       contactPhone: body.contactPhone ? String(body.contactPhone).trim() : null,
       address: body.address ? String(body.address).trim() : null,
+      description: body.description ? String(body.description).trim() : null,
     };
   }
 
@@ -104,17 +116,24 @@ export async function register(req, res) {
 
     if (accountType === 'student') {
       await conn.query(
-        'INSERT INTO students (user_id, university_id, department) VALUES (?, ?, ?)',
-        [userId, studentProfile.universityId, studentProfile.department]
+        'INSERT INTO students (user_id, university_id, department, section, year_of_study) VALUES (?, ?, ?, ?, ?)',
+        [
+          userId,
+          studentProfile.universityId,
+          studentProfile.department,
+          studentProfile.section,
+          studentProfile.year,
+        ]
       );
     } else {
       await conn.query(
         `INSERT INTO companies
-           (user_id, company_name, contact_person, contact_phone, address, status)
-         VALUES (?, ?, ?, ?, ?, 'pending')`,
+           (user_id, company_name, description, contact_person, contact_phone, address, status)
+         VALUES (?, ?, ?, ?, ?, ?, 'pending')`,
         [
           userId,
           companyProfile.companyName,
+          companyProfile.description,
           companyProfile.contactPerson,
           companyProfile.contactPhone,
           companyProfile.address,

@@ -28,12 +28,12 @@ const NAV_BY_ROLE = {
     soon: ['Posting analytics'],
   },
   supervisor: {
-    links: [{ to: '/supervisor', label: 'Home', icon: LayoutDashboard }],
-    soon: ['Assigned interns', 'Report review', '23-area appraisal'],
+    links: [{ to: '/supervisor', label: 'Dashboard', icon: LayoutDashboard }],
+    soon: ['23-area appraisal (open from an intern row)'],
   },
   coordinator: {
-    links: [{ to: '/coordinator', label: 'Home', icon: LayoutDashboard }],
-    soon: ['Dashboard', 'Company approvals', 'Users', 'Internships'],
+    links: [{ to: '/coordinator', label: 'Dashboard', icon: LayoutDashboard }],
+    soon: ['Placement analytics'],
   },
 }
 

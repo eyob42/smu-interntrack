@@ -75,6 +75,69 @@ export async function updateProfile(req, res) {
   }
 }
 
+// GET /api/company/postings — this company's postings, newest first.
+export async function listMyPostings(req, res) {
+  try {
+    const company = await resolveCompany(req.user.id);
+    if (!company) return res.status(404).json({ error: 'Company profile not found.' });
+
+    const [rows] = await pool.query(
+      `SELECT * FROM internship_postings WHERE company_id = ?
+        ORDER BY created_at DESC, posting_id DESC`,
+      [company.company_id]
+    );
+    return res.json({
+      postings: rows.map((row) => ({
+        id: row.posting_id,
+        companyId: row.company_id,
+        title: row.title,
+        description: row.description,
+        location: row.location,
+        department: row.department,
+        positions: row.positions,
+        deadline: row.deadline,
+        isOpen: Boolean(row.is_open),
+        createdAt: row.created_at,
+      })),
+    });
+  } catch (err) {
+    console.error('listMyPostings error:', err);
+    return res.status(500).json({ error: 'Failed to list postings.' });
+  }
+}
+
+// GET /api/company/supervisors — supervisors linked to this company.
+// password_hash is never selected.
+export async function listMySupervisors(req, res) {
+  try {
+    const company = await resolveCompany(req.user.id);
+    if (!company) return res.status(404).json({ error: 'Company profile not found.' });
+
+    const [rows] = await pool.query(
+      `SELECT s.supervisor_id, s.department, s.position, s.workplace,
+              u.full_name, u.email
+         FROM supervisors s
+         JOIN users u ON u.user_id = s.user_id
+        WHERE s.company_id = ?
+        ORDER BY u.full_name ASC`,
+      [company.company_id]
+    );
+    return res.json({
+      supervisors: rows.map((row) => ({
+        id: row.supervisor_id,
+        fullName: row.full_name,
+        email: row.email,
+        department: row.department,
+        position: row.position,
+        workplace: row.workplace,
+      })),
+    });
+  } catch (err) {
+    console.error('listMySupervisors error:', err);
+    return res.status(500).json({ error: 'Failed to list supervisors.' });
+  }
+}
+
 // POST /api/company/supervisors — supervisor tied to this company.
 export async function createSupervisor(req, res) {
   const body = req.body ?? {};

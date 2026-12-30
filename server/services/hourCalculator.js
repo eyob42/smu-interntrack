@@ -13,6 +13,41 @@ export const HOUR_CATEGORIES = [
 const BALANCE_TOLERANCE = 0.001;
 const DEVIATION_THRESHOLD_HOURS = 5;
 
+function round1(value) {
+  return Math.round(value * 10) / 10;
+}
+
+// Pure serialization helpers for the hours_per_day[10] snapshot stored on each
+// report row, shared by the report controller and the unit tests.
+export function serializeDailyHours(hoursPerDay) {
+  if (!Array.isArray(hoursPerDay) || hoursPerDay.length !== 10) return null;
+  return JSON.stringify(hoursPerDay.map((value) => round1(Number(value) || 0)));
+}
+
+export function deserializeDailyHours(json, h1, h2) {
+  if (typeof json === 'string' && json.trim()) {
+    try {
+      const parsed = JSON.parse(json);
+      if (Array.isArray(parsed) && parsed.length === 10) {
+        return parsed.map((value) => round1(Number(value) || 0));
+      }
+    } catch {
+      // fall through to the derived fallback below
+    }
+  }
+  // Legacy rows saved before the snapshot column existed: distribute the
+  // stored week totals evenly (remainder lands on the last day), which matches
+  // the client fallback when no saved array is present.
+  const week = (total) => {
+    const per = round1(total / 5);
+    return Array.from({ length: 5 }, (_, index) =>
+      index === 4 ? round1(total - per * 4) : per
+    );
+  };
+  return [...week(h1 || 0), ...week(h2 || 0)];
+}
+
+
 function round2(value) {
   return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 }
