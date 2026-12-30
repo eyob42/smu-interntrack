@@ -39,7 +39,7 @@ Evaluations cover exactly 23 appraisal areas, each `TINYINT NULL` constrained to
 
 ## Completion
 
-An internship is complete when its 4 biweekly reports are all approved **and** the supervisor evaluation has been submitted.
+An internship is complete when its 4 biweekly reports are all approved **and** the supervisor evaluation has been submitted. The `internships.status` column follows the lifecycle `not_started | active | evaluation_pending | complete | incomplete` (note: `complete`, never `completed`), and progress is computed from approved report hours against the section's track rule — never from a stored grade.
 
 ## Never implemented
 

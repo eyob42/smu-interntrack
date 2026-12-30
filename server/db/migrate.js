@@ -118,7 +118,7 @@ const STATEMENTS = [
     supervisor_id INT UNSIGNED NULL,
     start_date DATE NOT NULL,
     end_date DATE NULL,
-    status ENUM('active','completed') NOT NULL DEFAULT 'active',
+    status ENUM('not_started','active','evaluation_pending','complete','incomplete') NOT NULL DEFAULT 'active',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (internship_id),
@@ -135,6 +135,8 @@ const STATEMENTS = [
     report_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     internship_id INT UNSIGNED NOT NULL,
     report_number TINYINT UNSIGNED NOT NULL,
+    week1_activities TEXT NULL,
+    week2_activities TEXT NULL,
     h1 SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'hours logged in week 1',
     h2 SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'hours logged in week 2',
     observing_hrs SMALLINT UNSIGNED NOT NULL DEFAULT 0,
@@ -254,6 +256,13 @@ const ALIGNMENT_ALTERS = [
   'ALTER TABLE internship_postings ADD CONSTRAINT chk_postings_positions CHECK (positions >= 1)',
   // applications: student free-text message on apply
   'ALTER TABLE applications ADD COLUMN message TEXT NULL AFTER status',
+
+  // internships: SDD Table 3.8 status lifecycle ('complete', not 'completed')
+  `ALTER TABLE internships MODIFY status ENUM('not_started','active','evaluation_pending','complete','incomplete') NOT NULL DEFAULT 'active'`,
+
+  // biweekly_reports: week activity narratives
+  'ALTER TABLE biweekly_reports ADD COLUMN week1_activities TEXT NULL AFTER report_number',
+  'ALTER TABLE biweekly_reports ADD COLUMN week2_activities TEXT NULL AFTER week1_activities',
 ];
 
 // Column-level CHECK (1..5) constraints for the 23 appraisal areas, added
