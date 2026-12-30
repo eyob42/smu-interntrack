@@ -10,6 +10,7 @@ import applicationRoutes from './routes/applicationRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
 import supervisorRoutes from './routes/supervisorRoutes.js';
 import evaluationRoutes from './routes/evaluationRoutes.js';
+import { startNotificationCron } from './services/notificationService.js';
 
 const REQUIRED_ENV = ['DB_HOST', 'DB_USER', 'DB_PASS', 'DB_NAME', 'JWT_SECRET', 'EMAIL_USER', 'EMAIL_PASS'];
 const missing = REQUIRED_ENV.filter((key) => !process.env[key] || !String(process.env[key]).trim());
@@ -60,11 +61,18 @@ const server = app.listen(PORT, () => {
   console.log(`SMU InternTrack API listening on port ${PORT}`);
 });
 
+// Daily 08:00 overdue-reminder job (SDD 3.4.7); DISABLE_CRON=1 skips it
+// (e.g. for tests or running multiple instances).
+const cronTask = process.env.DISABLE_CRON === '1' ? null : startNotificationCron();
+
 // Graceful shutdown on SIGTERM (Railway deploys) — also cover SIGINT for local runs.
 async function shutdown(signal) {
   console.log(`${signal} received — shutting down gracefully.`);
   server.close(async () => {
     try {
+      // Stop the cron task before closing the MySQL pool (SDD 3.4.7).
+      if (cronTask) cronTask.stop();
+      console.log('Notification cron stopped.');
       await pool.end();
       console.log('DB pool closed.');
       process.exit(0);

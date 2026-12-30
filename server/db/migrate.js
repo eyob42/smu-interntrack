@@ -214,6 +214,7 @@ const STATEMENTS = [
     title VARCHAR(190) NOT NULL,
     message TEXT NOT NULL,
     status ENUM('sent','queued','failed') NOT NULL DEFAULT 'sent',
+    sent_at DATETIME NULL,
     is_read BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (notification_id),
@@ -290,8 +291,9 @@ const ALIGNMENT_ALTERS = [
   'ALTER TABLE evaluations RENAME COLUMN area_21_technical_skills TO area_21_rules_regulations',
   'ALTER TABLE evaluations RENAME COLUMN area_22_knowledge_application TO area_22_integrity_ethics',
 
-  // notifications: delivery status for best-effort rows
+  // notifications: delivery status for best-effort rows + send timestamp
   `ALTER TABLE notifications ADD COLUMN status ENUM('sent','queued','failed') NOT NULL DEFAULT 'sent' AFTER message`,
+  'ALTER TABLE notifications ADD COLUMN sent_at DATETIME NULL AFTER status',
 ];
 
 // Column-level CHECK (1..5) constraints for the 23 appraisal areas (SDD

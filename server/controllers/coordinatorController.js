@@ -1,9 +1,165 @@
 import bcrypt from 'bcrypt';
 import { validationResult } from 'express-validator';
 import pool from '../db/pool.js';
-import { DEPARTMENTS, badRequest, isValidDateString } from '../lib/dbHelpers.js';
+import { TRACK_RULES } from '../config/trackRules.js';
+import { DEPARTMENTS, badRequest, isValidDateString, escapeLike } from '../lib/dbHelpers.js';
 
 const SALT_ROUNDS = 10;
+const INTERNSHIP_STATUS_FILTERS = [
+  'not_started',
+  'active',
+  'evaluation_pending',
+  'complete',
+  'incomplete',
+  'overdue',
+];
+
+// GET /api/coordinator/dashboard — cross-section overview with computed
+// overdue flags and track-rule based progress. Never exposes a final_grade.
+export async function dashboard(req, res) {
+  const section = req.query.section;
+  const company = typeof req.query.company === 'string' ? req.query.company.trim() : '';
+  const status = req.query.status;
+
+  if (section !== undefined && !['regular', 'extension'].includes(section)) {
+    return badRequest(res, 'section must be regular or extension.');
+  }
+  if (status !== undefined && !INTERNSHIP_STATUS_FILTERS.includes(status)) {
+    return badRequest(
+      res,
+      'status must be not_started, active, evaluation_pending, complete, incomplete or overdue.'
+    );
+  }
+
+  try {
+    const where = [];
+    const params = [];
+
+    if (section) {
+      where.push('s.section = ?');
+      params.push(section);
+    }
+    if (company) {
+      // LIKE across whichever company name the row resolves to (approved
+      // company profile or self-found internship.company_name).
+      where.push("COALESCE(c.company_name, i.company_name) LIKE ? ESCAPE '\\\\'");
+      params.push(`%${escapeLike(company)}%`);
+    }
+    if (status && status !== 'overdue') {
+      where.push('i.status = ?');
+      params.push(status);
+    }
+    if (status === 'overdue') {
+      where.push(`EXISTS (
+        SELECT 1 FROM biweekly_reports r2
+         WHERE r2.internship_id = i.internship_id
+           AND r2.status = 'not_submitted'
+           AND CURDATE() > DATE_ADD(r2.due_date, INTERVAL 5 DAY)
+      )`);
+    }
+
+    const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
+
+    const [rows] = await pool.query(
+      `SELECT i.internship_id, i.status AS internship_status, i.start_date, i.end_date,
+              s.university_id, s.section, s.department,
+              u.full_name, u.email,
+              COALESCE(c.company_name, i.company_name) AS company_display_name,
+              sup_user.full_name AS supervisor_name,
+              (SELECT COUNT(*) FROM biweekly_reports r
+                WHERE r.internship_id = i.internship_id AND r.status = 'approved') AS approved_reports,
+              (SELECT COALESCE(SUM(r.h1 + r.h2), 0) FROM biweekly_reports r
+                WHERE r.internship_id = i.internship_id AND r.status = 'approved') AS approved_hours,
+              EXISTS (SELECT 1 FROM evaluations e WHERE e.internship_id = i.internship_id) AS evaluation_submitted,
+              EXISTS (SELECT 1 FROM biweekly_reports r3
+                WHERE r3.internship_id = i.internship_id
+                  AND r3.status = 'not_submitted'
+                  AND CURDATE() > DATE_ADD(r3.due_date, INTERVAL 5 DAY)) AS is_overdue
+         FROM internships i
+         JOIN students s ON s.student_id = i.student_id
+         JOIN users u ON u.user_id = s.user_id
+         LEFT JOIN companies c ON c.company_id = i.company_id
+         LEFT JOIN supervisors sup ON sup.supervisor_id = i.supervisor_id
+         LEFT JOIN users sup_user ON sup_user.user_id = sup.user_id
+         ${whereSql}
+        ORDER BY i.start_date DESC`,
+      params
+    );
+
+    const interns = rows.map((row) => {
+      const totalTarget = TRACK_RULES[row.section]?.totalTarget ?? 0;
+      const approvedHours = Number(row.approved_hours ?? 0);
+      const progressPercent =
+        totalTarget > 0
+          ? Math.round((approvedHours / totalTarget) * 10000) / 100
+          : 0;
+      return {
+        id: row.internship_id,
+        student: {
+          fullName: row.full_name,
+          email: row.email,
+          universityId: row.university_id,
+          section: row.section,
+          department: row.department,
+        },
+        company: { name: row.company_display_name },
+        supervisor: row.supervisor_name ? { fullName: row.supervisor_name } : null,
+        startDate: row.start_date,
+        endDate: row.end_date,
+        status: row.internship_status,
+        approvedReports: Number(row.approved_reports),
+        approvedHours,
+        totalTarget,
+        progressPercent,
+        evaluationSubmitted: Boolean(row.evaluation_submitted),
+        // Overdue is always computed, never stored on the status ENUM.
+        isOverdue: Boolean(row.is_overdue),
+      };
+    });
+
+    // Dashboard KPIs are computed across all internships (not just the
+    // filtered rows) so the tiles stay meaningful while filtering.
+    const [kpiRows] = await pool.query(
+      `SELECT
+         COUNT(*) AS total_all,
+         SUM(i.status = 'active') AS total_active,
+         SUM(i.status = 'active' AND NOT EXISTS (
+           SELECT 1 FROM biweekly_reports r
+            WHERE r.internship_id = i.internship_id
+              AND r.status = 'not_submitted'
+              AND CURDATE() > DATE_ADD(r.due_date, INTERVAL 5 DAY)
+         )) AS on_track,
+         SUM(EXISTS (
+           SELECT 1 FROM biweekly_reports r
+            WHERE r.internship_id = i.internship_id
+              AND r.status = 'not_submitted'
+              AND CURDATE() > DATE_ADD(r.due_date, INTERVAL 5 DAY)
+         )) AS overdue_count,
+         SUM(i.status = 'complete') AS complete_count
+         FROM internships i`
+    );
+    const [pendingRows] = await pool.query(
+      "SELECT COUNT(*) AS pending_companies FROM companies WHERE status = 'pending'"
+    );
+    const kpi = kpiRows[0];
+
+    return res.json({
+      filters: { section: section ?? null, company: company || null, status: status ?? null },
+      interns,
+      summary: {
+        totalActiveInterns: Number(kpi.total_active ?? 0),
+        onTrackCount: Number(kpi.on_track ?? 0),
+        overdueCount: Number(kpi.overdue_count ?? 0),
+        completeCount: Number(kpi.complete_count ?? 0),
+        pendingCompaniesCount: Number(pendingRows[0].pending_companies ?? 0),
+      },
+    });
+  } catch (err) {
+    console.error('dashboard error:', err);
+    return res.status(500).json({ error: 'Failed to load dashboard.' });
+  }
+}
+
 const COMPANY_COLUMNS = `c.company_id, c.company_name, c.description, c.contact_person,
   c.contact_phone, c.address, c.status, c.created_at, u.full_name, u.email, u.phone`;
 

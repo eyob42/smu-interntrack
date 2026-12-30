@@ -27,7 +27,7 @@ plus `misc_description`, `due_date`, and a report number. `(internship_id, repor
 
 Report status ENUM: `('not_submitted', 'pending', 'approved', 'rejected')`.
 
-**Overdue is never stored in the status ENUM.** It is always computed at read time as `CURDATE() > DATE_ADD(due_date, INTERVAL 5 DAY)`.
+**Overdue is never stored in the status ENUM.** It is always computed at read time as `CURDATE() > DATE_ADD(due_date, INTERVAL 5 DAY)`. A node-cron job runs daily at 08:00 server time (`0 8 * * *`) to email overdue students an `overdue_reminder`, logging one notification row per report per day (`status='sent'` or `'failed'`, `sent_at=NOW()`).
 
 ## Company approval
 

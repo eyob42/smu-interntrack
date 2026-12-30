@@ -6,11 +6,14 @@ import {
   decideCompany,
   createUser,
   createSelfFoundInternship,
+  dashboard,
 } from '../controllers/coordinatorController.js';
 
 const router = Router();
 
 router.use(requireRole('coordinator'));
+
+router.get('/dashboard', dashboard);
 
 router.get('/companies', listCompanies);
 
