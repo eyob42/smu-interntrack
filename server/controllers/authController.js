@@ -245,13 +245,15 @@ export async function me(req, res) {
 
     if (user.role === 'student') {
       const [profile] = await pool.query(
-        'SELECT university_id, department FROM students WHERE user_id = ?',
+        'SELECT university_id, department, section, year_of_study FROM students WHERE user_id = ?',
         [user.user_id]
       );
       if (profile[0]) {
         payload.student = {
           universityId: profile[0].university_id,
           department: profile[0].department,
+          section: profile[0].section,
+          yearOfStudy: profile[0].year_of_study,
         };
       }
     } else if (user.role === 'company') {
