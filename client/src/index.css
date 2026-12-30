@@ -49,23 +49,23 @@
 }
 
 :root {
-    --background: oklch(1 0 0);
+    --background: #F8FAFC;
     --foreground: oklch(0.145 0 0);
     --card: oklch(1 0 0);
     --card-foreground: oklch(0.145 0 0);
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
+    --primary: #0F2A4A;
     --primary-foreground: oklch(0.985 0 0);
     --secondary: oklch(0.97 0 0);
     --secondary-foreground: oklch(0.205 0 0);
     --muted: oklch(0.97 0 0);
     --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
+    --accent: #F5B800;
+    --accent-foreground: #0F2A4A;
     --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
+    --border: #E2E8F0;
+    --input: #E2E8F0;
     --ring: oklch(0.708 0 0);
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
@@ -73,14 +73,15 @@
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
     --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    /* SMU InternTrack light-mode shell: deep navy sidebar with gold accent. */
+    --sidebar: #0F2A4A;
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: #F5B800;
+    --sidebar-primary-foreground: #0F2A4A;
+    --sidebar-accent: rgba(255, 255, 255, 0.08);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: rgba(255, 255, 255, 0.12);
+    --sidebar-ring: #F5B800;
 }
 
 .dark {
@@ -127,4 +128,28 @@
   html {
     @apply font-sans;
     }
+}
+
+/* SMU InternTrack brand helpers (light-mode theme tokens in :root). */
+@layer utilities {
+  .bg-navy {
+    background-color: #0F2A4A;
+  }
+  .text-navy {
+    color: #0F2A4A;
+  }
+  .bg-gold {
+    background-color: #F5B800;
+  }
+  .text-gold {
+    color: #F5B800;
+  }
+  .border-hairline {
+    border-width: 1px;
+    border-color: #E2E8F0;
+  }
+  /* Hours, hour targets, counters and progress figures use tabular numerals. */
+  .numerals-tabular {
+    font-variant-numeric: tabular-nums;
+  }
 }
