@@ -309,11 +309,12 @@ const AREA_CHECKS = APPRAISAL_AREAS.map(
 );
 
 const TOLERATED_CODES = new Set([
-  'ER_DUP_FIELDNAME',       // column already exists
-  'ER_DUP_KEYNAME',         // constraint/index name already exists
-  'ER_FK_DUP_NAME',         // FK constraint name already exists (errno 1826)
-  'ER_CANT_DROP_FIELD_OR_KEY', // legacy column/constraint already gone
-  'ER_BAD_FIELD_ERROR',     // rename source column already migrated
+  'ER_DUP_FIELDNAME',              // 1060 column already exists
+  'ER_DUP_KEYNAME',                // 1061 index / constraint name already exists
+  'ER_CANT_DROP_FIELD_OR_KEY',     // 1091 legacy column/constraint already gone
+  'ER_FK_DUP_NAME',                // 1826 FK constraint name already exists
+  'ER_CHECK_CONSTRAINT_DUP_NAME',  // 3822 CHECK constraint name already exists
+  'ER_BAD_FIELD_ERROR',            // rename source column already migrated
 ]);
 
 async function runMigrations() {
