@@ -35,7 +35,7 @@ Companies register with `status = 'pending'` (ENUM `'pending' | 'approved' | 're
 
 ## Supervisor evaluations
 
-Evaluations cover exactly 23 appraisal areas, each `TINYINT NULL` constrained to values 1–5, plus narrative fields `areas_of_strength` and `areas_to_improve`, and a `period_from` / `period_to` range.
+Evaluations cover exactly 23 appraisal areas (`TINYINT NULL` constrained to values 1–5, `null` meaning NA), plus narrative fields `areas_of_strength` and `areas_to_improve`, and a `period_from` / `period_to` range. The authoritative area column names (SDD Table 3.10) live in `server/config/appraisalAreas.js` — from `area_01_appearance` through `area_23_overall_performance` — and the DB columns match them exactly.
 
 ## Completion
 

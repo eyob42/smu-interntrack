@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pool from './pool.js';
+import { APPRAISAL_AREAS } from '../config/appraisalAreas.js';
 
 const DEPARTMENT_ENUM = `ENUM('Accounting','Marketing Management','Management','Informatics','THM','Economics')`;
 const SECTION_ENUM = `ENUM('regular','extension')`;
@@ -150,6 +151,7 @@ const STATEMENTS = [
     reflection TEXT NULL,
     meetings_and_readings TEXT NULL,
     course_feedback TEXT NULL,
+    supervisor_feedback TEXT NULL,
     due_date DATE NOT NULL,
     status ENUM('not_submitted','pending','approved','rejected') NOT NULL DEFAULT 'not_submitted',
     submitted_at TIMESTAMP NULL,
@@ -173,27 +175,27 @@ const STATEMENTS = [
     period_from DATE NOT NULL,
     period_to DATE NOT NULL,
     area_01_appearance TINYINT NULL,
-    area_02_punctuality TINYINT NULL,
-    area_03_attendance TINYINT NULL,
-    area_04_initiative TINYINT NULL,
-    area_05_attitude TINYINT NULL,
-    area_06_dependability TINYINT NULL,
-    area_07_cooperation TINYINT NULL,
-    area_08_verbal_communication TINYINT NULL,
-    area_09_written_communication TINYINT NULL,
-    area_10_interpersonal_skills TINYINT NULL,
-    area_11_professional_conduct TINYINT NULL,
-    area_12_ethics TINYINT NULL,
-    area_13_confidentiality TINYINT NULL,
-    area_14_adaptability TINYINT NULL,
-    area_15_problem_solving TINYINT NULL,
-    area_16_decision_making TINYINT NULL,
-    area_17_planning_organizing TINYINT NULL,
+    area_02_initiative_resourcefulness TINYINT NULL,
+    area_03_emotional_stability TINYINT NULL,
+    area_04_responsibility_dependability TINYINT NULL,
+    area_05_interpersonal_relations TINYINT NULL,
+    area_06_constructive_criticism TINYINT NULL,
+    area_07_attitude TINYINT NULL,
+    area_08_cooperativeness TINYINT NULL,
+    area_09_intellectual_flexibility TINYINT NULL,
+    area_10_creativity_innovation TINYINT NULL,
+    area_11_judgment TINYINT NULL,
+    area_12_ability_to_analyze_problems TINYINT NULL,
+    area_13_planning_organizing TINYINT NULL,
+    area_14_written_communication TINYINT NULL,
+    area_15_public_relations TINYINT NULL,
+    area_16_oral_communication TINYINT NULL,
+    area_17_leadership TINYINT NULL,
     area_18_time_management TINYINT NULL,
-    area_19_quality_of_work TINYINT NULL,
-    area_20_quantity_of_work TINYINT NULL,
-    area_21_technical_skills TINYINT NULL,
-    area_22_knowledge_application TINYINT NULL,
+    area_19_knowledge_subject_matter TINYINT NULL,
+    area_20_precision_detail TINYINT NULL,
+    area_21_rules_regulations TINYINT NULL,
+    area_22_integrity_ethics TINYINT NULL,
     area_23_overall_performance TINYINT NULL,
     areas_of_strength TEXT NULL,
     areas_to_improve TEXT NULL,
@@ -211,6 +213,7 @@ const STATEMENTS = [
     type ENUM('overdue_reminder','report_approved','report_rejected','eval_reminder') NOT NULL,
     title VARCHAR(190) NOT NULL,
     message TEXT NOT NULL,
+    status ENUM('sent','queued','failed') NOT NULL DEFAULT 'sent',
     is_read BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (notification_id),
@@ -260,39 +263,40 @@ const ALIGNMENT_ALTERS = [
   // internships: SDD Table 3.8 status lifecycle ('complete', not 'completed')
   `ALTER TABLE internships MODIFY status ENUM('not_started','active','evaluation_pending','complete','incomplete') NOT NULL DEFAULT 'active'`,
 
-  // biweekly_reports: week activity narratives
+  // biweekly_reports: week activity narratives + supervisor review feedback
   'ALTER TABLE biweekly_reports ADD COLUMN week1_activities TEXT NULL AFTER report_number',
   'ALTER TABLE biweekly_reports ADD COLUMN week2_activities TEXT NULL AFTER week1_activities',
+  'ALTER TABLE biweekly_reports ADD COLUMN supervisor_feedback TEXT NULL AFTER course_feedback',
+
+  // evaluations: rename legacy area columns to the SDD Table 3.10 names
+  'ALTER TABLE evaluations RENAME COLUMN area_02_punctuality TO area_02_initiative_resourcefulness',
+  'ALTER TABLE evaluations RENAME COLUMN area_03_attendance TO area_03_emotional_stability',
+  'ALTER TABLE evaluations RENAME COLUMN area_04_initiative TO area_04_responsibility_dependability',
+  'ALTER TABLE evaluations RENAME COLUMN area_05_attitude TO area_05_interpersonal_relations',
+  'ALTER TABLE evaluations RENAME COLUMN area_06_dependability TO area_06_constructive_criticism',
+  'ALTER TABLE evaluations RENAME COLUMN area_07_cooperation TO area_07_attitude',
+  'ALTER TABLE evaluations RENAME COLUMN area_08_verbal_communication TO area_08_cooperativeness',
+  'ALTER TABLE evaluations RENAME COLUMN area_09_written_communication TO area_09_intellectual_flexibility',
+  'ALTER TABLE evaluations RENAME COLUMN area_10_interpersonal_skills TO area_10_creativity_innovation',
+  'ALTER TABLE evaluations RENAME COLUMN area_11_professional_conduct TO area_11_judgment',
+  'ALTER TABLE evaluations RENAME COLUMN area_12_ethics TO area_12_ability_to_analyze_problems',
+  'ALTER TABLE evaluations RENAME COLUMN area_13_confidentiality TO area_13_planning_organizing',
+  'ALTER TABLE evaluations RENAME COLUMN area_14_adaptability TO area_14_written_communication',
+  'ALTER TABLE evaluations RENAME COLUMN area_15_problem_solving TO area_15_public_relations',
+  'ALTER TABLE evaluations RENAME COLUMN area_16_decision_making TO area_16_oral_communication',
+  'ALTER TABLE evaluations RENAME COLUMN area_17_planning_organizing TO area_17_leadership',
+  'ALTER TABLE evaluations RENAME COLUMN area_19_quality_of_work TO area_19_knowledge_subject_matter',
+  'ALTER TABLE evaluations RENAME COLUMN area_20_quantity_of_work TO area_20_precision_detail',
+  'ALTER TABLE evaluations RENAME COLUMN area_21_technical_skills TO area_21_rules_regulations',
+  'ALTER TABLE evaluations RENAME COLUMN area_22_knowledge_application TO area_22_integrity_ethics',
+
+  // notifications: delivery status for best-effort rows
+  `ALTER TABLE notifications ADD COLUMN status ENUM('sent','queued','failed') NOT NULL DEFAULT 'sent' AFTER message`,
 ];
 
-// Column-level CHECK (1..5) constraints for the 23 appraisal areas, added
-// idempotently after the evaluations table exists.
-const AREA_COLUMNS = [
-  'area_01_appearance',
-  'area_02_punctuality',
-  'area_03_attendance',
-  'area_04_initiative',
-  'area_05_attitude',
-  'area_06_dependability',
-  'area_07_cooperation',
-  'area_08_verbal_communication',
-  'area_09_written_communication',
-  'area_10_interpersonal_skills',
-  'area_11_professional_conduct',
-  'area_12_ethics',
-  'area_13_confidentiality',
-  'area_14_adaptability',
-  'area_15_problem_solving',
-  'area_16_decision_making',
-  'area_17_planning_organizing',
-  'area_18_time_management',
-  'area_19_quality_of_work',
-  'area_20_quantity_of_work',
-  'area_21_technical_skills',
-  'area_22_knowledge_application',
-  'area_23_overall_performance',
-];
-const AREA_CHECKS = AREA_COLUMNS.map(
+// Column-level CHECK (1..5) constraints for the 23 appraisal areas (SDD
+// Table 3.10 names), added idempotently after the evaluations table exists.
+const AREA_CHECKS = APPRAISAL_AREAS.map(
   (col) =>
     `ALTER TABLE evaluations ADD CONSTRAINT chk_eval_${col} CHECK (${col} IS NULL OR ${col} BETWEEN 1 AND 5)`
 );
