@@ -326,7 +326,7 @@ async function seedDemo() {
     await getOrCreateReport(conn, {
       internshipId: bethInternshipId, reportNumber: 1,
       h1: 20, h2: 20,
-      observing: 7, planning: 4, assisting: 6, heading: 1, admin: 1, meeting: 1, misc: 0,
+      observing: 14, planning: 8, assisting: 12, heading: 2, admin: 2, meeting: 2, misc: 0,
       dailyHoursJson: [4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
       reflection: 'Gained hands-on experience with the company\'s React codebase, attending code reviews and observing senior engineers debug production issues. Strengthened my understanding of component lifecycle and state management patterns.',
       meetingsAndReadings: 'Attended sprint planning and daily stand-up meetings. Read through the internal API documentation and MDN guides on Fetch and async/await.',
