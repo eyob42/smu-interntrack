@@ -1,9 +1,11 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import AppShell from './components/AppShell'
 import { useAuth, roleHomeRoute } from './context/AuthContext'
-import CompanyHomePage from './pages/CompanyHomePage'
+import CompanyPortalPage from './pages/company/CompanyPortalPage'
 import CoordinatorHomePage from './pages/CoordinatorHomePage'
-import StudentHomePage from './pages/StudentHomePage'
+import StudentDashboard from './pages/student/StudentDashboard'
+import BiWeeklyReportForm from './pages/student/BiWeeklyReportForm'
+import FindInternshipsPage from './pages/student/FindInternshipsPage'
 import SupervisorHomePage from './pages/SupervisorHomePage'
 import LoginPage from './pages/auth/LoginPage'
 import RegisterPage from './pages/auth/RegisterPage'
@@ -56,7 +58,31 @@ export default function App() {
         path="/student"
         element={
           <RoleRoute role="student">
-            <StudentHomePage />
+            <StudentDashboard />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/student/internships"
+        element={
+          <RoleRoute role="student">
+            <FindInternshipsPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/student/reports/new"
+        element={
+          <RoleRoute role="student">
+            <BiWeeklyReportForm />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/student/reports/:reportId/edit"
+        element={
+          <RoleRoute role="student">
+            <BiWeeklyReportForm />
           </RoleRoute>
         }
       />
@@ -64,7 +90,7 @@ export default function App() {
         path="/company"
         element={
           <RoleRoute role="company">
-            <CompanyHomePage />
+            <CompanyPortalPage />
           </RoleRoute>
         }
       />

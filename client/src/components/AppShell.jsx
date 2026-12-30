@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ClipboardList, LayoutDashboard, LogOut, Menu, School, UserRound, X } from 'lucide-react'
+import { ClipboardList, FilePlus2, LayoutDashboard, LogOut, Menu, School, Search, UserRound, X } from 'lucide-react'
 import { Button } from './ui/button'
 import { useAuth, roleHomeRoute } from '../context/AuthContext'
 import StatusBadge from './StatusBadge'
@@ -16,12 +16,16 @@ const ROLE_LABELS = {
 // link plus muted placeholders so the layout is final from day one.
 const NAV_BY_ROLE = {
   student: {
-    links: [{ to: '/student', label: 'Home', icon: LayoutDashboard }],
-    soon: ['Internship postings', 'Biweekly reports', 'Evaluation'],
+    links: [
+      { to: '/student', label: 'Dashboard', icon: LayoutDashboard },
+      { to: '/student/internships', label: 'Find internships', icon: Search },
+      { to: '/student/reports/new', label: 'Submit report', icon: FilePlus2 },
+    ],
+    soon: ['Progress & hour targets', 'Evaluation status'],
   },
   company: {
-    links: [{ to: '/company', label: 'Home', icon: LayoutDashboard }],
-    soon: ['Company profile', 'Internship postings', 'Applications'],
+    links: [{ to: '/company', label: 'Company portal', icon: LayoutDashboard }],
+    soon: ['Posting analytics'],
   },
   supervisor: {
     links: [{ to: '/supervisor', label: 'Home', icon: LayoutDashboard }],
