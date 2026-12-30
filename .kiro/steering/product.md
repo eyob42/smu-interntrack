@@ -2,9 +2,9 @@
 
 SMU InternTrack manages the full internship lifecycle for four roles: **student**, **company**, **supervisor**, and **coordinator**.
 
-## Internship tracks
+## Internship sections
 
-The internship track (section) is always read from the database, never inferred on the client:
+The internship section (`regular` | `extension`) is stored **only on `students.section`** and is always read from the database via `JOIN students`. The `internships` table never duplicates it. Compute hour targets from that section:
 
 - **regular**: 8 hours/day. Hour targets per report are 40/40/80 per biweekly period (80/160/240/320 cumulative across reports 1–4).
 - **extension**: 4 hours/day. Hour targets per report are 20/20/40 per biweekly period (40/80/120/160 cumulative across reports 1–4).
@@ -17,7 +17,7 @@ Students and supervisors belong to one of exactly these departments, stored as a
 
 ## Biweekly reports
 
-Each report stores 7 hour-category columns (the OF/CIU/004 activity categories). The sum of these 7 columns must equal `h1 + h2` (the two weekly hour totals). Reports also carry 3 narrative fields:
+Each report stores 7 named hour-category columns — `observing_hrs`, `planning_hrs`, `assisting_hrs`, `heading_hrs`, `admin_hrs`, `meeting_hrs`, `misc_hrs` (the OF/CIU/004 activity categories). The sum of these 7 columns must equal `h1 + h2` (the two weekly hour totals, enforced by a CHECK constraint). Reports also carry 3 narrative fields:
 
 - `reflection`
 - `meetings_and_readings`

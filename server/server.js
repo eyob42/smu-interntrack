@@ -3,6 +3,10 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import pool from './db/pool.js';
 import authRoutes from './routes/authRoutes.js';
+import coordinatorRoutes from './routes/coordinatorRoutes.js';
+import companyRoutes from './routes/companyRoutes.js';
+import postingsRoutes from './routes/postingsRoutes.js';
+import applicationRoutes from './routes/applicationRoutes.js';
 
 const REQUIRED_ENV = ['DB_HOST', 'DB_USER', 'DB_PASS', 'DB_NAME', 'JWT_SECRET', 'EMAIL_USER', 'EMAIL_PASS'];
 const missing = REQUIRED_ENV.filter((key) => !process.env[key] || !String(process.env[key]).trim());
@@ -28,6 +32,10 @@ app.get('/api/health', async (req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/coordinator', coordinatorRoutes);
+app.use('/api/company', companyRoutes);
+app.use('/api/postings', postingsRoutes);
+app.use('/api/applications', applicationRoutes);
 
 // Unknown API routes -> JSON 404 (never fall through to an HTML error page).
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
