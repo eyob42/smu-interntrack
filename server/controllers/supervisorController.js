@@ -106,11 +106,13 @@ export async function myReports(req, res) {
 }
 
 // Best-effort notification row; never blocks the decision flow.
+// status = 'queued' because no SMTP is sent here (no transporter available in
+// this synchronous path; the nightly cron handles actual email delivery).
 async function insertNotification(conn, userId, type, title, message) {
   try {
     await conn.query(
       `INSERT INTO notifications (user_id, type, title, message, status)
-       VALUES (?, ?, ?, ?, 'sent')`,
+       VALUES (?, ?, ?, ?, 'queued')`,
       [userId, type, title, message]
     );
   } catch (err) {

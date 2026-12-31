@@ -19,7 +19,6 @@ router.post(
   body('report_number')
     .isInt({ min: 1, max: 4 })
     .withMessage('report_number must be between 1 and 4.'),
-  body('due_date').isISO8601({ strict: true }).withMessage('A valid due_date (YYYY-MM-DD) is required.'),
   submitReport
 );
 

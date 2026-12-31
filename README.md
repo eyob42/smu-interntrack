@@ -1,6 +1,6 @@
 # SMU InternTrack
 
-Full-stack internship management system for Samara Medical University.  
+Full-stack internship management system for **St. Mary's University** (SMU).  
 Four roles: **student**, **company**, **supervisor**, **coordinator**.
 
 | Layer  | Stack |
@@ -110,7 +110,7 @@ Copy `server/.env.example` and fill in every value before starting.
 | `npm run dev` | `node --watch server.js` (development, restarts on change) |
 | `npm run migrate` | Idempotent schema bootstrap for all 10 tables |
 | `npm run seed` | Creates the first coordinator account (env-var driven, safe to re-run) |
-| `npm test` | `node --test tests/*.test.js` (24 unit tests) |
+| `npm test` | `node --test tests/*.test.js` (41 unit tests) |
 
 ### client/
 

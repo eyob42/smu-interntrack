@@ -98,7 +98,9 @@ export default function BiWeeklyReportForm() {
 
         setMeta(data)
         setReportNumber(nextNumber)
-        setDueDate(existing ? existing.dueDate : '')
+        // due_date is server-assigned from the slot; display read-only from
+        // the existing slot or the reports/me response (never sent as user input).
+        setDueDate(existing ? existing.dueDate : (reports.find(r => r.reportNumber === nextNumber)?.dueDate ?? ''))
         setWeek1Activities(existing?.week1Activities ?? '')
         setWeek2Activities(existing?.week2Activities ?? '')
         setReflection(existing?.reflection ?? '')
@@ -196,10 +198,6 @@ export default function BiWeeklyReportForm() {
     event.preventDefault()
     setError('')
     setFieldErrors([])
-    if (!dueDate) {
-      setError('A due date is required.')
-      return
-    }
     if (!live.balanced) {
       setError(
         `The 7 category hours (${live.categoryTotal} h) must equal H1 + H2 (${live.reportTotal} h).`
@@ -227,7 +225,7 @@ export default function BiWeeklyReportForm() {
     setBusy(true)
     try {
       if (isEdit) {
-        await api(`/reports/${reportId}`, { method: 'PUT', body: { ...shared, due_date: dueDate } })
+        await api(`/reports/${reportId}`, { method: 'PUT', body: { ...shared } })
       } else {
         await api('/reports', {
           method: 'POST',
@@ -235,7 +233,8 @@ export default function BiWeeklyReportForm() {
             ...shared,
             internship_id: meta.internship.id,
             report_number: Number(reportNumber),
-            due_date: dueDate,
+            // due_date is intentionally NOT sent — the server uses the
+            // pre-assigned slot due_date and ignores any client-supplied value.
           },
         })
       }
@@ -261,7 +260,12 @@ export default function BiWeeklyReportForm() {
           <span className="numerals-tabular">
             Expected cumulative target: {expectedCumulative ?? '—'} h
           </span>
-          <span>Due date: {dueDate || 'set below'}</span>
+          {dueDate && (
+            <span>
+              Due: <span className="numerals-tabular font-medium">{dueDate}</span>
+              {' '}<span className="text-muted-foreground/70">(server-assigned)</span>
+            </span>
+          )}
         </CardDescription>
       </CardHeader>
 
@@ -280,16 +284,8 @@ export default function BiWeeklyReportForm() {
             </div>
           )}
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="report-due-date">Due date</Label>
-            <Input
-              id="report-due-date"
-              type="date"
-              value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
-              required
-            />
-          </div>
+          {/* due_date is read-only: set by the server when the internship is
+              created. It is displayed above and never editable. */}
 
           {[1, 2].map((weekIndex) => (
             <fieldset key={weekIndex} className="flex flex-col gap-2 rounded-lg border border-hairline p-3">

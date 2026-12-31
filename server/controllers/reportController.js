@@ -1,13 +1,14 @@
 import { validationResult } from 'express-validator';
 import pool from '../db/pool.js';
 import { TRACK_RULES } from '../config/trackRules.js';
+import { computeReportDueDates } from '../config/reportSchedule.js';
 import {
   calculateReportHours,
   HOUR_CATEGORIES,
   serializeDailyHours,
   deserializeDailyHours,
 } from '../services/hourCalculator.js';
-import { resolveStudent, badRequest, isValidDateString } from '../lib/dbHelpers.js';
+import { resolveStudent, badRequest } from '../lib/dbHelpers.js';
 
 const REPORT_COLUMNS = `r.report_id, r.internship_id, r.report_number, r.week1_activities,
   r.week2_activities, r.daily_hours_json, r.h1, r.h2, r.observing_hrs, r.planning_hrs, r.assisting_hrs,
@@ -179,9 +180,7 @@ export async function submitReport(req, res) {
       'hours_per_day must contain exactly 10 non-negative numbers (2 weeks x 5 days).'
     );
   }
-  if (!isValidDateString(body.due_date)) {
-    return badRequest(res, 'A valid due_date (YYYY-MM-DD) is required.');
-  }
+  // due_date is server-assigned from the slot; client input is ignored.
   for (const narrative of ['reflection', 'meetings_and_readings', 'course_feedback']) {
     if (body[narrative] === undefined || body[narrative] === null || String(body[narrative]).trim() === '') {
       return badRequest(res, `${narrative} is required.`);
@@ -193,12 +192,47 @@ export async function submitReport(req, res) {
     const internship = await findStudentInternship(req.user.id, internshipId);
     if (!internship) return res.status(404).json({ error: 'Internship not found.' });
 
-    const [countRows] = await pool.query(
-      'SELECT COUNT(*) AS total FROM biweekly_reports WHERE internship_id = ?',
+    // Cap check: count rows that have actually been submitted (not_submitted
+    // slots created by createInitialReportSlots do NOT count toward the cap).
+    const [capRows] = await pool.query(
+      `SELECT COUNT(*) AS submitted_total
+         FROM biweekly_reports
+        WHERE internship_id = ? AND status <> 'not_submitted'`,
       [internshipId]
     );
-    if (Number(countRows[0].total) >= 4) {
+    if (Number(capRows[0].submitted_total) >= 4) {
       return badRequest(res, 'Maximum of 4 reports already submitted.');
+    }
+
+    // Look up the existing slot for this report_number.
+    const [slotRows] = await pool.query(
+      'SELECT * FROM biweekly_reports WHERE internship_id = ? AND report_number = ? LIMIT 1',
+      [internshipId, reportNumber]
+    );
+    const existingSlot = slotRows[0] ?? null;
+
+    // If a slot already exists and is NOT not_submitted, it has already been
+    // submitted (pending/approved/rejected). Reject with 409.
+    if (existingSlot && existingSlot.status !== 'not_submitted') {
+      return res.status(409).json({
+        error: 'This report number has already been submitted for this internship.',
+      });
+    }
+
+    // Server-assigned due_date: use the slot's due_date if a slot exists,
+    // otherwise compute from the internship start_date (backfill path).
+    let serverDueDate;
+    if (existingSlot) {
+      serverDueDate = typeof existingSlot.due_date === 'string'
+        ? existingSlot.due_date
+        : new Date(existingSlot.due_date).toISOString().slice(0, 10);
+    } else {
+      const dueDates = computeReportDueDates(
+        typeof internship.start_date === 'string'
+          ? internship.start_date
+          : new Date(internship.start_date).toISOString().slice(0, 10)
+      );
+      serverDueDate = dueDates[reportNumber - 1];
     }
 
     const approvedPreviousHours = await approvedHoursFor(internshipId);
@@ -228,33 +262,51 @@ export async function submitReport(req, res) {
       });
     }
 
-    const [result] = await pool.query(
-      `INSERT INTO biweekly_reports
-         (internship_id, report_number, week1_activities, week2_activities,
-          daily_hours_json, h1, h2, observing_hrs, planning_hrs, assisting_hrs, heading_hrs,
-          admin_hrs, meeting_hrs, misc_hrs, misc_description, reflection,
-          meetings_and_readings, course_feedback, due_date, status, submitted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NOW())`,
-      [
-        internshipId,
-        reportNumber,
-        body.week1_activities ?? null,
-        body.week2_activities ?? null,
-        serializeDailyHours(hoursPerDay),
-        calculation.h1,
-        calculation.h2,
-        ...HOUR_CATEGORIES.map((k) => categories[k]),
-        body.misc_description ?? null,
-        body.reflection,
-        body.meetings_and_readings,
-        body.course_feedback,
-        body.due_date,
-      ]
-    );
+    const sharedValues = [
+      body.week1_activities ?? null,
+      body.week2_activities ?? null,
+      serializeDailyHours(hoursPerDay),
+      calculation.h1,
+      calculation.h2,
+      ...HOUR_CATEGORIES.map((k) => categories[k]),
+      body.misc_description ?? null,
+      body.reflection,
+      body.meetings_and_readings,
+      body.course_feedback,
+      serverDueDate,
+    ];
 
-    const [rows] = await pool.query('SELECT * FROM biweekly_reports WHERE report_id = ?', [
-      result.insertId,
-    ]);
+    let reportId;
+    if (existingSlot) {
+      // UPDATE the not_submitted slot in place (FR-15 — slot already created).
+      await pool.query(
+        `UPDATE biweekly_reports SET
+           week1_activities = ?, week2_activities = ?, daily_hours_json = ?,
+           h1 = ?, h2 = ?,
+           observing_hrs = ?, planning_hrs = ?, assisting_hrs = ?, heading_hrs = ?,
+           admin_hrs = ?, meeting_hrs = ?, misc_hrs = ?,
+           misc_description = ?, reflection = ?, meetings_and_readings = ?,
+           course_feedback = ?, due_date = ?,
+           status = 'pending', submitted_at = NOW()
+         WHERE report_id = ?`,
+        [...sharedValues, existingSlot.report_id]
+      );
+      reportId = existingSlot.report_id;
+    } else {
+      // INSERT for internships created before the slot-creation change.
+      const [result] = await pool.query(
+        `INSERT INTO biweekly_reports
+           (internship_id, report_number, week1_activities, week2_activities,
+            daily_hours_json, h1, h2, observing_hrs, planning_hrs, assisting_hrs, heading_hrs,
+            admin_hrs, meeting_hrs, misc_hrs, misc_description, reflection,
+            meetings_and_readings, course_feedback, due_date, status, submitted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NOW())`,
+        [internshipId, reportNumber, ...sharedValues]
+      );
+      reportId = result.insertId;
+    }
+
+    const [rows] = await pool.query('SELECT * FROM biweekly_reports WHERE report_id = ?', [reportId]);
     return res.status(201).json({
       message: 'Report submitted and pending review.',
       report: rows[0],
@@ -308,10 +360,9 @@ export async function resubmitReport(req, res) {
         'hours_per_day must contain exactly 10 non-negative numbers (2 weeks x 5 days).'
       );
     }
-    const dueDate = body.due_date === undefined ? report.due_date : body.due_date;
-    if (!isValidDateString(dueDate)) {
-      return badRequest(res, 'A valid due_date (YYYY-MM-DD) is required.');
-    }
+    const dueDate = typeof report.due_date === 'string'
+      ? report.due_date
+      : new Date(report.due_date).toISOString().slice(0, 10);
 
     const approvedPreviousHours = await approvedHoursFor(
       report.internship_id,

@@ -1,5 +1,6 @@
 import pool from '../db/pool.js';
 import { resolveCompany, resolveStudent, badRequest, isValidDateString } from '../lib/dbHelpers.js';
+import { createInitialReportSlots } from '../lib/reportSlots.js';
 
 // GET /api/applications/me — student-only.
 export async function myApplications(req, res) {
@@ -93,6 +94,17 @@ export async function decideApplication(req, res) {
             .json({ error: 'Supervisor not found for this company.' });
         }
 
+        // BR-02: a student may only have one active internship at a time.
+        const [activeRows] = await conn.query(
+          `SELECT internship_id FROM internships
+            WHERE student_id = ? AND status IN ('not_started','active','evaluation_pending') LIMIT 1`,
+          [application.student_id]
+        );
+        if (activeRows.length > 0) {
+          await conn.rollback();
+          return res.status(409).json({ error: 'Student already has an active internship.' });
+        }
+
         await conn.query(
           "UPDATE applications SET status = 'accepted' WHERE application_id = ?",
           [applicationId]
@@ -112,9 +124,14 @@ export async function decideApplication(req, res) {
             endDate,
           ]
         );
+        const internshipId = result.insertId;
+
+        // FR-08 / FR-15: create 4 server-assigned due-date report slots.
+        await createInitialReportSlots(conn, internshipId, startDate);
+
         const [internshipRows] = await conn.query(
           'SELECT * FROM internships WHERE internship_id = ?',
-          [result.insertId]
+          [internshipId]
         );
         internship = internshipRows[0];
       }

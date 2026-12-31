@@ -3,6 +3,7 @@ import { validationResult } from 'express-validator';
 import pool from '../db/pool.js';
 import { TRACK_RULES } from '../config/trackRules.js';
 import { DEPARTMENTS, badRequest, isValidDateString, escapeLike } from '../lib/dbHelpers.js';
+import { createInitialReportSlots } from '../lib/reportSlots.js';
 
 const SALT_ROUNDS = 10;
 const INTERNSHIP_STATUS_FILTERS = [
@@ -405,17 +406,32 @@ export async function createSelfFoundInternship(req, res) {
       return res.status(404).json({ error: 'Supervisor not found.' });
     }
 
+    // BR-02: a student may only have one active internship at a time.
+    const [activeRows] = await conn.query(
+      `SELECT internship_id FROM internships
+        WHERE student_id = ? AND status IN ('not_started','active','evaluation_pending') LIMIT 1`,
+      [studentId]
+    );
+    if (activeRows.length > 0) {
+      await conn.rollback();
+      return res.status(409).json({ error: 'Student already has an active internship.' });
+    }
+
     const [result] = await conn.query(
       `INSERT INTO internships
          (application_id, student_id, company_id, company_name, supervisor_id, start_date, end_date, status)
        VALUES (NULL, ?, NULL, ?, ?, ?, ?, 'active')`,
       [studentId, companyName, supervisorId, startDate, endDate]
     );
+    const internshipId = result.insertId;
+
+    // FR-08 / FR-15: create 4 server-assigned due-date report slots.
+    await createInitialReportSlots(conn, internshipId, startDate);
 
     await conn.commit();
 
     const [rows] = await conn.query('SELECT * FROM internships WHERE internship_id = ?', [
-      result.insertId,
+      internshipId,
     ]);
     return res.status(201).json({
       message: 'Self-found internship created.',

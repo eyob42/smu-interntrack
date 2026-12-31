@@ -12,6 +12,43 @@ export function createTransporter() {
   });
 }
 
+// Optional Resend delivery: when RESEND_API_KEY is set, use the Resend HTTPS
+// API instead of SMTP. Falls back transparently to the transporter.sendMail
+// path so all existing unit tests (which inject a mock transporter) remain
+// untouched and green — they never set RESEND_API_KEY.
+async function sendWithResend(to, subject, text) {
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: process.env.EMAIL_USER || 'noreply@smu-interntrack.et',
+      to,
+      subject,
+      text,
+    }),
+  });
+  if (!response.ok) {
+    const body = await response.text();
+    throw new Error(`Resend API error ${response.status}: ${body.slice(0, 200)}`);
+  }
+  return response.json();
+}
+
+/**
+ * Send a mail using Resend when RESEND_API_KEY is set, otherwise fall back to
+ * transporter.sendMail. This keeps the unit-test interface (injected mock
+ * transporter) fully intact.
+ */
+async function sendMail(transporter, mailOptions) {
+  if (process.env.RESEND_API_KEY) {
+    return sendWithResend(mailOptions.to, mailOptions.subject, mailOptions.text);
+  }
+  return transporter.sendMail(mailOptions);
+}
+
 const OVERDUE_REPORTS_SQL = `SELECT r.report_id, r.report_number, r.due_date,
     i.internship_id, s.university_id, u.user_id AS student_user_id,
     u.full_name AS student_name, u.email AS student_email
@@ -64,7 +101,7 @@ export async function runOverdueCheck(dbPool = pool, transporter = createTranspo
       const message = reminderMessage(row);
       let status = 'sent';
       try {
-        await transporter.sendMail({
+        await sendMail(transporter, {
           from: process.env.EMAIL_USER,
           to: row.student_email,
           subject: 'SMU InternTrack: overdue biweekly report reminder',
