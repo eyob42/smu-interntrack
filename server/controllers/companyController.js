@@ -176,7 +176,7 @@ export async function createSupervisor(req, res) {
       ['supervisor', fullName, email, passwordHash, body.phone ? String(body.phone).trim() : null]
     );
 
-    await conn.query(
+    const [supResult] = await conn.query(
       'INSERT INTO supervisors (user_id, department, company_id, workplace, position) VALUES (?, ?, ?, ?, ?)',
       [userResult.insertId, department, company.company_id, company.company_name, position]
     );
@@ -184,7 +184,9 @@ export async function createSupervisor(req, res) {
     await conn.commit();
     return res.status(201).json({
       message: 'Supervisor created successfully.',
-      user: { id: userResult.insertId, role: 'supervisor', fullName, email },
+      // Return both user_id and supervisor_id so the company portal can pass the
+      // correct supervisor_id to PATCH /api/applications/:id/decision.
+      user: { id: userResult.insertId, supervisorId: supResult.insertId, role: 'supervisor', fullName, email },
     });
   } catch (err) {
     await conn.rollback();
